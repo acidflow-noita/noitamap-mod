@@ -304,6 +304,16 @@ function get_pillar_flags_param()
     return PILLAR_UNLOCK_VERSION .. "." .. table.concat(result)
 end
 
+-- Persistent Moon replacements, independent of spell and achievement unlocks.
+-- Bit order matches noitamap/src/sun-unlocks.ts. Always include zero so a fresh
+-- run/save cannot inherit Sun state from a previously opened map.
+function get_sun_flags_param()
+    local mask = 0
+    if HasFlagPersistent("moon_is_sun") then mask = mask + 1 end
+    if HasFlagPersistent("darkmoon_is_darksun") then mask = mask + 2 end
+    return tostring(mask)
+end
+
 -- Using mod detection to open the correct map
 function get_map_url_param()
     -- new game detection, thanks Horscht
@@ -386,6 +396,7 @@ function construct_url()
         full_url_string = full_url_string .. "&u=" .. get_unlocks_param()
         -- Append achievement-pillar flags so the map renders the player's real pillar completion
         full_url_string = full_url_string .. "&p=" .. get_pillar_flags_param()
+        full_url_string = full_url_string .. "&sun=" .. get_sun_flags_param()
     end
 
     return full_url_string

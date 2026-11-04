@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > Press `M` key on your keyboard to open [NoitaMap](https://noitamap.com) with the map of your current run at your current location in the world.
 > 
-> The map knows about your progress (spell unlocks).
+> The map knows about your spell unlocks, achievement pillars, and persistent Sun/Dark Sun replacements of the Moons.
 >
 > Daily run map generation is also supported!
 
