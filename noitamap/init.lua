@@ -99,9 +99,9 @@ function open_url(url)
 end
 
 function launch_browser()
-    local currentMapPos = construct_url()
+    local currentMapPos, reason = construct_url()
     if currentMapPos == nil then
-        GamePrint("Noitamap: the current world seed is not available yet.")
+        GamePrint(reason or "Noitamap: the current world seed is not available yet.")
     elseif not open_url(currentMapPos) then
         GamePrint("Noitamap: could not open a browser. Check the mod's browser setting.")
     end
@@ -314,92 +314,69 @@ function get_sun_flags_param()
     return tostring(mask)
 end
 
--- Using mod detection to open the correct map
-function get_map_url_param()
-    -- new game detection, thanks Horscht
-    local newgame_n = tonumber(SessionNumbersGetValue("NEW_GAME_PLUS_COUNT")) or 0
+local function map_website()
+    local host = ModSettingGet("noitamap.MAP_WEBSITE")
+    if host == nil or host == "" then return "dynamic-map.noitamap.com" end
+    return host
+end
+
+-- Return the map key and, only for Dynamic NG+, the actual run level.
+function get_map_url_param(host)
+    local classic = (host or map_website()) == "noitamap.com"
+    local level = tonumber(SessionNumbersGetValue("NEW_GAME_PLUS_COUNT")) or 0
     if ModIsEnabled("Nightmare") or ModIsEnabled("nightmare") then
-        return "nightmare-main-branch"
+        return classic and "nightmare-main-branch" or "nightmare-dynamic-main-branch"
     elseif ModIsEnabled("Apotheosis") or ModIsEnabled("apotheosis") then
-        if newgame_n >= 1 then return "apotheosis-new-game-plus" end
+        if level >= 1 then return "apotheosis-new-game-plus" end
         return "apotheosis-beta-branch"
     elseif ModIsEnabled("Noitavania") or ModIsEnabled("noitavania") then
-        if newgame_n >= 1 then return "noitavania-new-game-plus" end
+        if level >= 1 then return "noitavania-new-game-plus" end
         return "noitavania"
     elseif ModIsEnabled("biome-plus") or ModIsEnabled("Alternate Biomes") then
         return "alternate-biomes"
-    elseif newgame_n >= 1 then
-        return "new-game-plus-main-branch"
-    else
-        -- Regular run: use dynamic map so seeds are rendered live
-        return "dynamic-main-branch"
+    elseif level >= 1 then
+        if classic then return "new-game-plus-main-branch" end
+        return "new-game-plus-dynamic-main-branch", level
     end
+    return classic and "regular-main-branch" or "dynamic-main-branch"
 end
 
--- Building URL to pass to the browser opening function
 function construct_url()
-    local pos_x, pos_y = 0, 0
-    pos_x, pos_y = get_player_or_camera_pos()
+    local host = map_website()
+    local map, level = get_map_url_param(host)
+    if level and (level > 28 or level ~= math.floor(level)) then
+        return nil, "Noitamap: the dynamic map supports NG+ levels 1 to 28."
+    end
 
-    -- Determine the current PW index
+    local pos_x, pos_y = get_player_or_camera_pos()
     local pw = GetParallelWorldPosition(pos_x, pos_y)
-
-    -- Define offsets for different mods
-    local PW_OFFSET = 35840 -- Default offset
-    if ModIsEnabled("Apotheosis") or ModIsEnabled("apotheosis") or ModIsEnabled("Noitavania") or
-        ModIsEnabled("noitavania") then
-        PW_OFFSET = 51200
+    local columns = BiomeMapGetSize and BiomeMapGetSize()
+    if type(columns) ~= "number" or columns <= 0 then
+        if map:find("apotheosis", 1, true) or map:find("noitavania", 1, true) then
+            columns = 100
+        elseif map:find("nightmare", 1, true) or map:find("new-game-plus", 1, true) then
+            columns = 64
+        else
+            columns = 70
+        end
     end
-    if BiomeMapGetSize ~= nil then
-        local columns = BiomeMapGetSize()
-        if type(columns) == "number" and columns > 0 then PW_OFFSET = columns * 512 end
-    end
-
-    -- Clamp the PW index to ±1
-    local new_pw = 0
-    if pw < -1 then
-        new_pw = pw + 1
-    end
-    if pw > 1 then
-        new_pw = pw - 1
+    local shown_pw = math.max(-1, math.min(1, pw))
+    local x = math.floor(pos_x - (pw - shown_pw) * columns * 512)
+    local scheme = host:match("^localhost[:/]") and "http://" or "https://"
+    local url = scheme .. host .. "/?x=" .. tostring(x) .. "&y=" .. tostring(math.floor(pos_y))
+    if host == "noitamap.com" then
+        return url .. "&zoom=930&map=" .. map .. "&src=mod"
     end
 
-    -- Adjust the x-coordinate to stay within clamped PWs
-    local clamped_x = pos_x - (new_pw * PW_OFFSET)
-
-    -- Construct URL parameters
-    local x_coord_url_param = tostring(math.floor(clamped_x))
-    local y_coord_url_param = tostring(math.floor(pos_y))
-    local zoom_param = "930"
-    local map_param = get_map_url_param()
-
-    -- Get the base URL from settings, default to "noitamap.com" if not provided
-    local base_url = ModSettingGet("noitamap.MAP_WEBSITE")
-    if base_url == nil or base_url == "" then
-        base_url = "noitamap.com"
-    end
-    local url_protocol = "https://"
-    if base_url:find("localhost") then
-        url_protocol = "http://"
-    end
-
-    -- Construct the full URL with the parameters (short param names for dynamic map compat)
-    local full_url_string = url_protocol .. base_url .. "/?x=" .. x_coord_url_param .. "&y=" .. y_coord_url_param ..
-                                "&z=" .. zoom_param .. "&m=" .. map_param .. "&src=mod"
-
-    -- Append seed param for dynamic map so the website renders the correct world
-    if map_param == "dynamic-main-branch" then
+    url = url .. "&z=930&m=" .. map .. "&src=mod"
+    if map == "dynamic-main-branch" or map == "nightmare-dynamic-main-branch" or level then
         local seed = tonumber(StatsGetValue("world_seed")) or current_world_seed
         if seed == nil or seed < 0 or seed > 4294967295 or seed ~= math.floor(seed) then return nil end
-        full_url_string = full_url_string .. "&se=" .. string.format("%.0f", seed)
-        -- Append encoded unlock state so the map generates with correct spell availability
-        full_url_string = full_url_string .. "&u=" .. get_unlocks_param()
-        -- Append achievement-pillar flags so the map renders the player's real pillar completion
-        full_url_string = full_url_string .. "&p=" .. get_pillar_flags_param()
-        full_url_string = full_url_string .. "&sun=" .. get_sun_flags_param()
+        url = url .. "&se=" .. string.format("%.0f", seed)
+        if level then url = url .. "&ng=" .. tostring(level) end
+        url = url .. "&u=" .. get_unlocks_param() .. "&p=" .. get_pillar_flags_param() .. "&sun=" .. get_sun_flags_param()
     end
-
-    return full_url_string
+    return url
 end
 
 function OnPlayerSpawned(player_entity)

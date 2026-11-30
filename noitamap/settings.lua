@@ -20,10 +20,10 @@ mod_settings = {
                 id = "MAP_WEBSITE",
                 ui_name = "Map website",
                 ui_description = "Which noitamap website to open when you press M.\nUse the same website as your existing map tab\nto reuse its loaded map.",
-                value_default = "noitamap.com",
+                value_default = "dynamic-map.noitamap.com",
                 values = {
-                    { "noitamap.com", "noitamap.com (prod)" },
-                    { "dynamic-map.noitamap.com", "dynamic-map.noitamap.com (dev)" },
+                    { "dynamic-map.noitamap.com", "dynamic-map.noitamap.com (seeded maps)" },
+                    { "noitamap.com", "noitamap.com (captured maps)" },
                     { "dev.noitamap.com", "dev.noitamap.com (future dev)" },
                     { "localhost:5173", "localhost:5173 (local testing)" },
                 },

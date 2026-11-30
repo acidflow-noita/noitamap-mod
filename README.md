@@ -12,7 +12,7 @@ This is a companion mod for the [NoitaMap](https://noitamap.com).
 ### Featured mod settings
 
 - Custom sound effects, which you can disable in the settings.
-- Selection of the noitamap website version (`production`, `development`, `localhost`).
+- Website selection. The default, `dynamic-map.noitamap.com`, opens Regular, Nightmare and NG+1–28 at your run’s seed and position. If you chose `noitamap.com`, the mod opens the corresponding captured map there.
 
 ## How to use the mod
 
